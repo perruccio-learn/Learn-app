@@ -552,7 +552,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 }
 .rate:hover { filter: brightness(0.97); }
 .rate-label { font-weight: 650; font-size: 15px; }
-.rate-ivl { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rate-again { border-color: #e5a3a3; }
 .rate-again .rate-label { color: #b4232c; }
 .rate-hard .rate-label { color: #a76a00; }

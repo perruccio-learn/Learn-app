@@ -1,15 +1,15 @@
 // App shell: configuration, routing, library and sync triggers.
 
-import { $, el, debounce, dirName, formatSize, prettyName, storage, toast } from './util.js?v=3046ab5f78c9';
-import { GitHub } from './github.js?v=3046ab5f78c9';
-import { SyncManager, liveAnnotations, migrateLegacyStorage } from './sync.js?v=3046ab5f78c9';
-import { Reader, isPdfCached } from './reader.js?v=3046ab5f78c9';
-import { loadDecks, loadMath, parseProgress, progressCodec, readText, tickSession } from './cards.js?v=3046ab5f78c9';
-import { ReviewSession, summarize } from './review.js?v=3046ab5f78c9';
-import { Course, inSubject, progressBar, skipOf, stateCodec, subjectOf, subjectsOf } from './course.js?v=3046ab5f78c9';
+import { $, el, debounce, dirName, formatSize, prettyName, storage, toast } from './util.js?v=d9f24884f04f';
+import { GitHub } from './github.js?v=d9f24884f04f';
+import { SyncManager, liveAnnotations, migrateLegacyStorage } from './sync.js?v=d9f24884f04f';
+import { Reader, isPdfCached } from './reader.js?v=d9f24884f04f';
+import { loadDecks, loadMath, parseProgress, progressCodec, readText, tickSession } from './cards.js?v=d9f24884f04f';
+import { ReviewSession, summarize } from './review.js?v=d9f24884f04f';
+import { Course, inSubject, progressBar, skipOf, stateCodec, subjectOf, subjectsOf } from './course.js?v=d9f24884f04f';
 
 // Stamped by scripts/stamp.py on every release (do not edit by hand).
-const APP_VERSION = '3046ab5f78c9';
+const APP_VERSION = 'd9f24884f04f';
 const CONFIG_KEY = 'learnreader:config';
 const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
 
@@ -484,17 +484,13 @@ function drawReviewPanel(decks) {
   $('#review-panel').hidden = !hasCards;
   if (!hasCards) return;
   const s = summarize(decks, app.cards);
-  $('#rv-due').textContent = s.due;
+  $('#rv-active').textContent = s.active;
   $('#rv-new').textContent = s.fresh;
   const parts = Object.entries(s.byDeck)
-    .filter(([, c]) => c.due + c.fresh > 0)
-    .map(([deck, c]) => `${deck} ${c.due + c.fresh}`);
-  $('#rv-decks').textContent = decks.cards.length
-    ? parts.length
-      ? `By track: ${parts.join(' · ')}`
-      : 'All reviewed for today.'
-    : 'A session’s cards unlock when you mark it as done.';
-  $('#rv-start').classList.toggle('is-disabled', s.due + s.fresh === 0);
+    .filter(([, c]) => c.active > 0)
+    .map(([deck, c]) => `${deck} ${c.active}`);
+  $('#rv-decks').textContent = parts.length ? `By track: ${parts.join(' · ')}` : 'A session’s cards unlock when you mark it as done.';
+  $('#rv-start').classList.toggle('is-disabled', s.active === 0);
   $('#rv-trash').hidden = s.trashed === 0;
   $('#rv-trash-text').textContent = `Trash (${s.trashed})`;
 }
@@ -527,7 +523,7 @@ async function renderHome({ pull = true } = {}) {
     ...cards.map((c) => {
       const nextHref = sessionHref(c.base, c.next);
       const facts = [];
-      if (c.review && c.review.due + c.review.fresh) facts.push(`${c.review.due} due · ${c.review.fresh} new flashcards`);
+      if (c.review?.active) facts.push(`${c.review.active} flashcards · ${c.review.fresh} never seen`);
       if (c.errors) facts.push(`${c.errors} ${c.errors === 1 ? 'error' : 'errors'} to turn into cards`);
       return el(
         'section',
@@ -546,11 +542,11 @@ async function renderHome({ pull = true } = {}) {
       );
     }),
   );
-  const total = cards.reduce((t, c) => ({ due: t.due + (c.review?.due || 0), fresh: t.fresh + (c.review?.fresh || 0) }), { due: 0, fresh: 0 });
+  const total = cards.reduce((t, c) => ({ active: t.active + (c.review?.active || 0), fresh: t.fresh + (c.review?.fresh || 0) }), { active: 0, fresh: 0 });
   $('#home-review').hidden = !decks?.cards.length;
-  $('#home-rv-due').textContent = total.due;
+  $('#home-rv-active').textContent = total.active;
   $('#home-rv-new').textContent = total.fresh;
-  $('#home-rv-start').classList.toggle('is-disabled', total.due + total.fresh === 0);
+  $('#home-rv-start').classList.toggle('is-disabled', total.active === 0);
   // Books outside every subject folder.
   const loose = pdfsOf(app.allFiles || []).filter((f) => subjectOf(app.allFiles, f.path) === null);
   $('#home-books').replaceChildren(...(loose.length ? bookSections(loose) : []));

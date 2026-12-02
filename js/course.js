@@ -5,9 +5,9 @@
 // session, personal to-dos and the error log are stored in "<base>/state.json"
 // (synced like annotations).
 
-import { el, dirName, toast, uid } from './util.js?v=3046ab5f78c9';
-import { loadMath, parseProgress, readText, setSessionDone } from './cards.js?v=3046ab5f78c9';
-import { joinPath, renderMarkdown } from './markdown.js?v=3046ab5f78c9';
+import { el, dirName, toast, uid } from './util.js?v=d9f24884f04f';
+import { loadMath, parseProgress, readText, setSessionDone } from './cards.js?v=d9f24884f04f';
+import { joinPath, renderMarkdown } from './markdown.js?v=d9f24884f04f';
 
 const SESSION_ID = /^[A-Z]\d{2,4}$/;
 const ID_RE = /^[a-z0-9]{4,24}$/;

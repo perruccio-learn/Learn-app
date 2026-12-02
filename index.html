@@ -21,7 +21,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="vendor/pdfjs/web/pdf_viewer.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="css/app.css?v=3046ab5f78c9">
+  <link rel="stylesheet" href="css/app.css?v=d9f24884f04f">
 </head>
 <body data-view="">
   <svg class="sprite" width="0" height="0" aria-hidden="true">
@@ -111,7 +111,7 @@
       <section class="home-panels" id="subject-list"></section>
       <div class="panel-card home-review" id="home-review" hidden>
         <div class="panel-card-head"><span class="eyebrow">All flashcards</span></div>
-        <p class="review-counts"><span class="big" id="home-rv-due">0</span> due <span class="sep">·</span> <span class="big" id="home-rv-new">0</span> new</p>
+        <p class="review-counts"><span class="big" id="home-rv-active">0</span> cards <span class="sep">·</span> <span class="big" id="home-rv-new">0</span> never seen</p>
         <div class="panel-actions">
           <a class="btn btn-primary" id="home-rv-start" href="#review"><svg class="icon"><use href="#i-cards"/></svg>Review all subjects</a>
         </div>
@@ -151,7 +151,7 @@
         </div>
         <div class="panel-card" id="review-panel" hidden>
           <div class="panel-card-head"><span class="eyebrow">Flashcards</span></div>
-          <p class="review-counts"><span class="big" id="rv-due">0</span> due <span class="sep">·</span> <span class="big" id="rv-new">0</span> new</p>
+          <p class="review-counts"><span class="big" id="rv-active">0</span> cards <span class="sep">·</span> <span class="big" id="rv-new">0</span> never seen</p>
           <p class="muted small" id="rv-decks"></p>
           <div class="panel-actions">
             <a class="btn btn-primary" id="rv-start" href="#review"><svg class="icon"><use href="#i-cards"/></svg>Start review</a>
@@ -229,7 +229,6 @@
         <p id="review-done-text"></p>
         <div class="panel-actions">
           <button type="button" class="btn btn-primary" id="review-finish">Done</button>
-          <button type="button" class="btn btn-ghost" id="review-early" hidden>Review them now</button>
           <button type="button" class="btn btn-ghost" id="review-open-trash" hidden>Trash</button>
         </div>
       </div>
@@ -363,6 +362,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=3046ab5f78c9"></script>
+  <script type="module" src="js/app.js?v=d9f24884f04f"></script>
 </body>
 </html>

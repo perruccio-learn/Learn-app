@@ -116,7 +116,7 @@ for (let i = 0; i < 10 && !(await page.$eval('#review-stage', (e) => e.hidden));
   await page.click('#review-ratings button:nth-child(4)');
 }
 check('review of a subject has only its cards', fronts.size === 3 && [...fronts].every((f) => f.startsWith('Alpha')), [...fronts].join(' | '));
-await page.click('#review-finish');
+await page.click('#review-back');
 await page.waitForFunction(() => location.hash === '#s=alpha');
 check('leaving a subject’s review returns to the subject', true);
 

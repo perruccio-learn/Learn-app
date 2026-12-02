@@ -1,7 +1,7 @@
 # Learn Reader: guide for Claude
 
 Static web app (GitHub Pages, https://perruccio-learn.github.io/Learn-app/) for studying from the private
-repo `Perruccio/Learn`: PDF reader with synced highlights/notes, flashcards (FSRS), course pages
+repo `Perruccio/Learn`: PDF reader with synced highlights/notes, flashcards (least-seen rotation), course pages
 (sessions, progress, error log). Owner: Francesco. Talk to him in Italian; code, comments, docstrings
 and commit messages in English. Keep answers concise.
 

@@ -49,6 +49,11 @@ const check = (n, c, x = '') => {
   console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? `  (${x})` : ''}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const counter = async (page) => {
+  const t = await page.textContent('#review-count');
+  const m = t.match(/^Round (\d+) · (\d+) left$/);
+  return { text: t, round: m ? Number(m[1]) : NaN, left: m ? Number(m[2]) : NaN };
+};
 const browser = await launch();
 
 async function device(opts) {
@@ -92,16 +97,16 @@ const firstFront = await A.page.textContent('#review-front');
 check('a card is shown', firstFront.length > 3, firstFront.slice(0, 60));
 await A.page.keyboard.press('Space');
 await A.page.waitForSelector('#review-ratings:not([hidden])');
-const ivls = await A.page.$$eval('.rate-ivl', (n) => n.map((x) => x.textContent));
-check('rating buttons show intervals', ivls.every(Boolean) && ivls.length === 4, ivls.join(' | '));
+check('four rating buttons', (await A.page.$$('#review-ratings .rate')).length === 4);
+check('no "done today" counter, the rotation round instead', (await counter(A.page)).text === `Round 1 · ${fresh} left`, (await counter(A.page)).text);
 await A.page.screenshot({ path: `${SHOTS}/r3-review.png` });
-await A.page.keyboard.press('1'); // Again: must come back later in the session
-const after1 = await A.page.textContent('#review-count');
+await A.page.keyboard.press('1');
+check('an answer moves the card on in the round', (await counter(A.page)).left === fresh - 1, (await counter(A.page)).text);
 await A.page.click('#review-undo');
 await sleep(100);
 check('undo brings back the same card', (await A.page.textContent('#review-front')) === firstFront);
-check('undo does not duplicate the next card', (await A.page.textContent('#review-count')).startsWith(`${fresh} left`), await A.page.textContent('#review-count'));
-// Leaving and reopening the review continues it: cards just rated are not shown again first, and today's count goes on
+check('undo restores the round count', (await counter(A.page)).text === `Round 1 · ${fresh} left`, (await counter(A.page)).text);
+// Leaving and reopening the review continues the rotation: cards just rated are not shown again first
 const rated = [];
 for (let k = 0; k < 3; k++) {
   rated.push(await A.page.textContent('#review-front'));
@@ -120,16 +125,16 @@ await A.page.click('#rv-start');
 await A.page.waitForSelector('#review-stage:not([hidden])');
 const resumedFront = await A.page.textContent('#review-front');
 check('reopened review continues with cards not yet done', !rated.includes(resumedFront), resumedFront.slice(0, 60));
-check('reopened review keeps today\'s count', new RegExp(`^${fresh} left · 3 done today`).test(await A.page.textContent('#review-count')), await A.page.textContent('#review-count'));
+check('reopened review continues the round', (await counter(A.page)).text === `Round 1 · ${fresh - 3} left`, (await counter(A.page)).text);
 // Trash: the card leaves the review at once, comes back with Undo, and stays out after reopening
 const trashedFront = await A.page.textContent('#review-front');
-const leftBefore = await A.page.textContent('#review-count');
+const leftBefore = (await counter(A.page)).left;
 await A.page.click('#review-trash');
 await sleep(100);
-check('trashed card leaves the review', (await A.page.textContent('#review-front')) !== trashedFront && parseInt(await A.page.textContent('#review-count')) === parseInt(leftBefore) - 1, await A.page.textContent('#review-count'));
+check('trashed card leaves the review', (await A.page.textContent('#review-front')) !== trashedFront && (await counter(A.page)).left === leftBefore - 1, (await counter(A.page)).text);
 await A.page.click('.toast-action');
 await sleep(100);
-check('undo from the toast brings the trashed card back', (await A.page.textContent('#review-front')) === trashedFront && parseInt(await A.page.textContent('#review-count')) === parseInt(leftBefore));
+check('undo from the toast brings the trashed card back', (await A.page.textContent('#review-front')) === trashedFront && (await counter(A.page)).left === leftBefore);
 await A.page.keyboard.press('Delete');
 await sleep(100);
 await A.page.keyboard.press('Escape');
@@ -137,7 +142,7 @@ await A.page.waitForSelector('#rv-trash:not([hidden])');
 check('library shows the trash with one card', (await A.page.textContent('#rv-trash')).includes('Trash (1)'), await A.page.textContent('#rv-trash'));
 await A.page.click('#rv-start');
 await A.page.waitForSelector('#review-stage:not([hidden])');
-check('trashed card not in a reopened review', parseInt(await A.page.textContent('#review-count')) === parseInt(leftBefore) - 1, await A.page.textContent('#review-count'));
+check('trashed card not in a reopened review', (await counter(A.page)).left === leftBefore - 1, (await counter(A.page)).text);
 await A.page.keyboard.press('Escape');
 await A.page.waitForSelector('#rv-trash:not([hidden])');
 await A.page.waitForFunction(() => document.querySelector('[data-sync-pill]').dataset.state === 'synced', null, { timeout: 15000 });
@@ -154,7 +159,7 @@ await A.page.waitForSelector('#rv-trash', { state: 'hidden' });
 check('restored card leaves the trash', await A.page.$eval('#rv-trash', (e) => e.hidden));
 await A.page.click('#rv-start');
 await A.page.waitForSelector('#review-stage:not([hidden])');
-check('restored card is back in the review', parseInt(await A.page.textContent('#review-count')) === parseInt(leftBefore), await A.page.textContent('#review-count'));
+check('restored card is back in the review', (await counter(A.page)).left === leftBefore, (await counter(A.page)).text);
 // Hostile trash entries in progress.json are dropped
 const hostile = await A.page.evaluate(async () => {
   const { progressCodec } = await import('./js/cards.js');
@@ -163,25 +168,41 @@ const hostile = await A.page.evaluate(async () => {
 });
 check('untrusted trash entries sanitized', hostile === '{"cabc":{"id":"cabc","trashed":true,"updatedAt":1}}', hostile);
 
-// Answer everything with Good (Again only on the first card); cards still in their learning step
-// are not shown early: the review waits for them, and "Review them now" takes them at once.
-let guard = 0;
-let first = true;
-let waited = 0;
-while (guard++ < 80) {
-  if (await A.page.$eval('#review-stage', (e) => e.hidden)) {
-    if (await A.page.$eval('#review-early', (e) => e.hidden)) break;
-    waited++;
-    await A.page.click('#review-early');
-    continue;
-  }
+// Rotation: finish round 1 (mixed answers), then a full round 2 shows every card exactly once,
+// never the same card twice in a row, and the review never ends.
+const answer = async (key) => {
+  const front = await A.page.textContent('#review-front');
   await A.page.click('#review-show');
   await A.page.waitForSelector('#review-ratings:not([hidden])');
-  await A.page.keyboard.press(first ? '1' : '3');
-  first = false;
-}
-check('session completes', await A.page.$eval('#review-stage', (e) => e.hidden), `${guard} answers`);
-check('learning cards wait for their step, then come back', waited > 0 && guard > fresh, `${guard} answers for ${fresh} cards, ${waited} waits`);
+  await A.page.keyboard.press(key);
+  await sleep(30);
+  return front;
+};
+let guard = 0;
+while ((await counter(A.page)).round === 1 && guard++ < 200) await answer(String(1 + (guard % 4)));
+check('round 1 ends after every card was seen once', (await counter(A.page)).text === `Round 2 · ${fresh} left`, `${(await counter(A.page)).text} after ${guard} more answers`);
+const round2 = [];
+for (let k = 0; k < fresh; k++) round2.push(await answer(k % 2 ? '1' : '4'));
+check('round 2 shows each card once, whatever the rating', (await counter(A.page)).text === `Round 3 · ${fresh} left` && new Set(round2).size === fresh, (await counter(A.page)).text);
+check('no card twice in a row', round2.every((f, i) => i === 0 || f !== round2[i - 1]));
+check('review never ends', !(await A.page.$eval('#review-stage', (e) => e.hidden)));
+await A.page.waitForFunction(() => document.querySelector('[data-sync-pill]').dataset.state === 'synced', null, { timeout: 15000 });
+const reps = JSON.parse(repo.get('math/flashcards/progress.json').buf.toString()).cards.map((c) => c.reps);
+check('every card seen exactly twice (synced)', reps.length === fresh && reps.every((r) => r === 2), reps.join(','));
+// Least-seen first: a card seen fewer times comes next, after reopening too (no reset)
+await A.page.keyboard.press('Escape');
+await A.page.waitForSelector('#rv-start');
+const lagger = await A.page.evaluate(() => {
+  const k = Object.keys(localStorage).find((k) => k.startsWith('learnreader:cards:'));
+  const v = JSON.parse(localStorage.getItem(k));
+  v.doc.cards[0].reps = 1;
+  v.doc.cards[0].updatedAt = Date.now();
+  localStorage.setItem(k, JSON.stringify(v));
+  return v.doc.cards[0].id;
+});
+await A.page.click('#rv-start');
+await A.page.waitForSelector('#review-stage:not([hidden])');
+check('reopened review resumes the rotation, least-seen card first', (await counter(A.page)).text === 'Round 2 · 1 left' && /seen 1×/.test(await A.page.textContent('#review-meta')), `${(await counter(A.page)).text} · ${await A.page.textContent('#review-meta')} (${lagger})`);
 const pwned = await A.page.evaluate(() => window.__pwned);
 check('malicious card content not executed', pwned === undefined);
 await A.page.screenshot({ path: `${SHOTS}/r4-done.png` });
@@ -206,7 +227,7 @@ const katexReport = await A.page.evaluate(async (files) => {
 check('all card formulas render with KaTeX', katexReport.errors.length === 0 && katexReport.math > 3, `${katexReport.math} formulas, errors: ${katexReport.errors.slice(0, 3).join(' ; ')}`);
 
 // Leaving the review pushes progress
-await A.page.click('#review-finish');
+await A.page.keyboard.press('Escape');
 await A.page.waitForSelector('#view-library:not([hidden])');
 await A.page.waitForFunction(() => document.querySelector('[data-sync-pill]').dataset.state === 'synced', null, { timeout: 15000 });
 const prog = repo.get('math/flashcards/progress.json');
@@ -218,7 +239,7 @@ check('progress pushed after the answers', puts.filter((p) => p.includes('progre
 const B = await device({ ...devices['iPhone 13'] });
 await B.page.waitForFunction(() => document.querySelector('#rv-new').textContent !== '', null, { timeout: 15000 });
 await sleep(1500);
-check('device B: new cards already studied on A', (await B.page.textContent('#rv-new')) === '0', `${await B.page.textContent('#rv-new')} new, ${await B.page.textContent('#rv-due')} due`);
+check('device B: new cards already studied on A', (await B.page.textContent('#rv-new')) === '0', `${await B.page.textContent('#rv-new')} never seen, ${await B.page.textContent('#rv-active')} cards`);
 await B.page.screenshot({ path: `${SHOTS}/r5-phone-library.png` });
 // Force a card due on B to see the phone layout
 await B.page.evaluate(() => {

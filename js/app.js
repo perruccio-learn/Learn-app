@@ -1,15 +1,15 @@
 // App shell: configuration, routing, library and sync triggers.
 
-import { $, el, debounce, dirName, formatSize, prettyName, storage, toast } from './util.js?v=d9f24884f04f';
-import { GitHub } from './github.js?v=d9f24884f04f';
-import { SyncManager, liveAnnotations, migrateLegacyStorage } from './sync.js?v=d9f24884f04f';
-import { Reader, isPdfCached } from './reader.js?v=d9f24884f04f';
-import { loadDecks, loadMath, parseProgress, progressCodec, readText, tickSession } from './cards.js?v=d9f24884f04f';
-import { ReviewSession, summarize } from './review.js?v=d9f24884f04f';
-import { Course, inSubject, progressBar, skipOf, stateCodec, subjectOf, subjectsOf } from './course.js?v=d9f24884f04f';
+import { $, el, debounce, dirName, formatSize, prettyName, storage, toast } from './util.js?v=bcb5b8d55a8d';
+import { GitHub } from './github.js?v=bcb5b8d55a8d';
+import { SyncManager, liveAnnotations, migrateLegacyStorage } from './sync.js?v=bcb5b8d55a8d';
+import { Reader, isPdfCached } from './reader.js?v=bcb5b8d55a8d';
+import { loadDecks, loadMath, parseProgress, progressCodec, readText, tickSession } from './cards.js?v=bcb5b8d55a8d';
+import { ReviewSession, summarize } from './review.js?v=bcb5b8d55a8d';
+import { Course, inSubject, progressBar, skipOf, stateCodec, subjectOf, subjectsOf } from './course.js?v=bcb5b8d55a8d';
 
 // Stamped by scripts/stamp.py on every release (do not edit by hand).
-const APP_VERSION = 'd9f24884f04f';
+const APP_VERSION = 'bcb5b8d55a8d';
 const CONFIG_KEY = 'learnreader:config';
 const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
 

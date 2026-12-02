@@ -9,13 +9,15 @@
 // state but never enter a review until they are restored.
 
 import { fsrs, generatorParameters, createEmptyCard, Rating, State } from '../vendor/ts-fsrs/ts-fsrs.mjs';
-import { dirName, storage } from './util.js?v=d9f24884f04f';
+import { dirName, storage } from './util.js?v=bcb5b8d55a8d';
 
 export { Rating, State };
 
 export const CARD_FILE_RE = /(^|\/)flashcards\/[^/]+\.tsv$/i;
 const SESSION_STEM_RE = /^[A-Z]\d{2,4}$/;
 export const NEW_PER_DAY = 20;
+/** K: how many recent answers per card are kept and counted by the review order (tunable parameter). */
+export const RECENT_K = 5;
 const LEARN_AHEAD_MS = 20 * 60 * 1000;
 const DAY_ROLLOVER_HOURS = 4;
 const AUTO_SYNC_DELAY_MS = 300; // push every answer at once, so another device (or a reopened page) never sees it undone
@@ -133,6 +135,7 @@ function sanitizeState(s) {
     lapses: num(s.lapses, 0, 1e6) ? Math.round(s.lapses) : 0,
     state: Math.round(s.state),
     last_review: num(s.last_review, 0, 1e14) ? s.last_review : null,
+    recent: typeof s.recent === 'string' && /^[RW]{0,50}$/.test(s.recent) ? s.recent.slice(-RECENT_K) : '',
     updatedAt: s.updatedAt,
   };
 }
@@ -194,7 +197,7 @@ function mergeProgress(local, remote) {
   return out;
 }
 
-const STATE_KEYS = ['id', 'due', 'state', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'last_review', 'updatedAt'];
+const STATE_KEYS = ['id', 'due', 'state', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'last_review', 'recent', 'updatedAt'];
 
 function serializeProgress(doc) {
   const cards = Object.values(doc.cards)

@@ -6,7 +6,7 @@
 // emphasis, inline code, fenced code, links, ordered/unordered nested lists,
 // GFM tables, blockquotes, horizontal rules.
 
-import { mathNode } from './cards.js?v=d9f24884f04f';
+import { mathNode } from './cards.js?v=bcb5b8d55a8d';
 
 const ALLOWED_PROTOCOLS = ['http:', 'https:', 'mailto:'];
 

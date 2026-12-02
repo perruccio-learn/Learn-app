@@ -113,7 +113,7 @@ const fronts = new Set();
 for (let i = 0; i < 10 && !(await page.$eval('#review-stage', (e) => e.hidden)); i++) {
   fronts.add(await page.textContent('#review-front'));
   await page.click('#review-show');
-  await page.click('#review-ratings button:nth-child(4)');
+  await page.click('#review-ratings button:nth-child(2)');
 }
 check('review of a subject has only its cards', fronts.size === 3 && [...fronts].every((f) => f.startsWith('Alpha')), [...fronts].join(' | '));
 await page.click('#review-back');

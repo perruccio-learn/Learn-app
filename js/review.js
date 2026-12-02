@@ -1,7 +1,8 @@
 // Flashcard review session (spaced repetition with FSRS).
 
-import { $, el, toast } from './util.js?v=d9f24884f04f';
+import { $, el, toast } from './util.js?v=bcb5b8d55a8d';
 import {
+  RECENT_K,
   Rating,
   dayKey,
   deviceId,
@@ -12,21 +13,31 @@ import {
   renderRich,
   scheduler,
   toFsrsCard,
-} from './cards.js?v=d9f24884f04f';
+} from './cards.js?v=bcb5b8d55a8d';
 
-const RATINGS = [
-  { rating: Rating.Again, label: 'Again', key: '1', cls: 'again' },
-  { rating: Rating.Hard, label: 'Hard', key: '2', cls: 'hard' },
-  { rating: Rating.Good, label: 'Good', key: '3', cls: 'good' },
-  { rating: Rating.Easy, label: 'Easy', key: '4', cls: 'easy' },
+// Two answers. FSRS state is still updated (Wrong = Again, Right = Good) but does not set the order.
+const ANSWERS = [
+  { ok: false, label: 'Wrong', key: '1', cls: 'again' },
+  { ok: true, label: 'Right', key: '2', cls: 'good' },
 ];
-// Review order: a continuous rotation, never a daily reset. The next card is always one of the
-// least-seen active cards (fewest answers, from the synced `reps` count), picked at random among
-// them; difficulty and due dates do not matter. The rotation lives in progress.json, so it goes on
-// across openings, days and devices.
+
+// Review order: a continuous rotation, never a daily reset. Each card has a priority
+//   p = (times seen) - (wrong answers among its last K answers),
+// and the next card is a random one among those with the lowest p (never the card just answered,
+// if there is another). A card seen fewer than K times counts its missing answers as wrong,
+// so a never-seen card has p = -K and comes first. Difficulty is worth at most K views:
+// a hard card seen many times still yields to one seen a few times. Answers given before `recent`
+// was recorded count as right. Everything lives in progress.json (`reps`, `recent`), so the
+// rotation goes on across openings, days and devices.
+const K = RECENT_K; // tunable parameter, set in cards.js
 
 /** Times a card has been answered (0 = never seen). */
 const seen = (s) => (isNew(s) ? 0 : s.reps || 0);
+/** Recorded answers, most recent last ('R'/'W', at most K). */
+const recent = (s) => (isNew(s) ? '' : (s.recent || '').slice(-K));
+/** Wrong answers in the last K, counting the answers a young card never had as wrong. */
+const wrongs = (s) => [...recent(s)].filter((c) => c === 'W').length + Math.max(0, K - seen(s));
+const priority = (s) => seen(s) - wrongs(s);
 
 /** Counts for the library summary: {active, fresh, total, trashed, byDeck: {deck: {active, fresh}}}. */
 export function summarize(decks, sync) {
@@ -76,23 +87,23 @@ export class ReviewSession {
     this._next();
   }
 
-  /** Active (not trashed) cards with how many times each was seen. */
+  /** Active (not trashed) cards with their priority (lower comes first). */
   _active() {
     const docs = {};
     const out = [];
     for (const card of this.decks?.cards || []) {
       const doc = (docs[card.dir] ??= this.sync.load(card.dir).doc);
-      if (!isTrashed(doc, card.id)) out.push({ card, n: seen(doc.cards[card.id]) });
+      if (!isTrashed(doc, card.id)) out.push({ card, p: priority(doc.cards[card.id]), fresh: seen(doc.cards[card.id]) === 0 });
     }
     return out;
   }
 
-  /** Show a random card among the least-seen ones (never the one just answered, if there is another). */
+  /** Show a random card among the lowest-priority ones (never the one just answered, if there is another). */
   _next() {
     const active = this._active();
     const pool = active.length > 1 ? active.filter((a) => a.card.id !== this.lastId) : active;
-    const min = Math.min(...pool.map((a) => a.n));
-    const least = pool.filter((a) => a.n === min);
+    const min = Math.min(...pool.map((a) => a.p));
+    const least = pool.filter((a) => a.p === min);
     this.current = least.length ? least[Math.floor(Math.random() * least.length)].card : null;
     this.revealed = false;
     this._render();
@@ -117,15 +128,16 @@ export class ReviewSession {
     this._next();
   }
 
-  rate(rating) {
+  /** Record a Right (`ok`) or Wrong answer. */
+  rate(ok) {
     if (!this.current || !this.revealed) return;
     const card = this.current;
     const now = new Date();
     const doc = this.sync.load(card.dir).doc;
     const before = doc.cards[card.id] || null;
     const wasNew = isNew(before);
-    const result = scheduler.next(toFsrsCard(before, now), now, rating);
-    const after = fromFsrsCard(card.id, result.card);
+    const result = scheduler.next(toFsrsCard(before, now), now, ok ? Rating.Good : Rating.Again);
+    const after = { ...fromFsrsCard(card.id, result.card), recent: `${recent(before)}${ok ? 'R' : 'W'}`.slice(-K) };
     const day = dayKey(now.getTime());
     const device = deviceId();
     this.history.push({ card, before, wasNew, day, device, lastId: this.lastId });
@@ -190,12 +202,12 @@ export class ReviewSession {
     $('#review-trash').addEventListener('click', () => this.trashCurrent());
     $('#review-open-trash').addEventListener('click', () => this.decks && this.trash.open(this.decks));
     const bar = $('#review-ratings');
-    for (const r of RATINGS) {
+    for (const a of ANSWERS) {
       bar.append(
         el(
           'button',
-          { type: 'button', class: `rate rate-${r.cls}`, dataset: { rating: r.rating }, onclick: () => this.rate(r.rating) },
-          el('span', { class: 'rate-label' }, r.label),
+          { type: 'button', class: `rate rate-${a.cls}`, title: `${a.label} (${a.key})`, dataset: { ok: String(a.ok) }, onclick: () => this.rate(a.ok) },
+          el('span', { class: 'rate-label' }, a.label),
         ),
       );
     }
@@ -204,12 +216,12 @@ export class ReviewSession {
       if ((e.key === ' ' || e.key === 'Enter') && !this.revealed) {
         e.preventDefault();
         this.reveal();
-      } else if (this.revealed && ['1', '2', '3', '4'].includes(e.key)) {
+      } else if (this.revealed && ['1', '2'].includes(e.key)) {
         e.preventDefault();
-        this.rate(Number(e.key));
+        this.rate(e.key === '2');
       } else if (e.key === ' ' && this.revealed) {
         e.preventDefault();
-        this.rate(Rating.Good);
+        this.rate(true);
       } else if (e.key === 'Delete') {
         e.preventDefault();
         this.trashCurrent();
@@ -224,11 +236,9 @@ export class ReviewSession {
   _render() {
     const card = this.current;
     $('#review-undo').disabled = this.history.length === 0;
-    // Round k = every active card seen k times; "left" counts those not yet seen a k-th time.
     const active = this._active();
-    const min = Math.min(...active.map((a) => a.n));
-    const left = active.filter((a) => a.n === min).length;
-    $('#review-count').textContent = card ? `Round ${min + 1} · ${left} left` : '';
+    const fresh = active.filter((a) => a.fresh).length;
+    $('#review-count').textContent = card ? `${active.length} cards · ${fresh} never seen` : '';
     $('#review-done').hidden = !!card;
     $('#review-stage').hidden = !card;
     $('#review-trash').disabled = !card;
@@ -242,7 +252,9 @@ export class ReviewSession {
     const doc = this.sync.load(card.dir).doc;
     const s = doc.cards[card.id];
     const n = seen(s);
-    $('#review-meta').textContent = [card.deck, card.stem, n ? `seen ${n}×` : 'new'].filter(Boolean).join(' · ');
+    const r = recent(s);
+    const w = [...r].filter((c) => c === 'W').length;
+    $('#review-meta').textContent = [card.deck, card.stem, n ? `seen ${n}×` : 'new', w ? `wrong ${w} of last ${r.length}` : null].filter(Boolean).join(' · ');
     renderRich($('#review-front'), card.front);
     const back = $('#review-back-text');
     back.hidden = !this.revealed;

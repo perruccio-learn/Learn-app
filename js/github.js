@@ -1,6 +1,6 @@
 // Minimal GitHub REST client for a single repository (contents, trees, blobs).
 
-import { b64decodeUtf8, b64encodeUtf8 } from './util.js?v=d9f24884f04f';
+import { b64decodeUtf8, b64encodeUtf8 } from './util.js?v=bcb5b8d55a8d';
 
 const API = 'https://api.github.com';
 
